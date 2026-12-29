@@ -59,19 +59,30 @@ HLS(ISM) turns a fleet of unrelated browsers and devices into one frame-accurate
 1. **Shared UTC timebase.** Each player maintains a monotonic UTC clock
    (`wall-clock baseline + performance.now() delta + server offset`), refined
    against [time.now](https://time.now) with RTT/2 compensation. Clock
-   discipline (web editor v0.9.24+):
+   discipline (web editor v0.9.24+, current v0.9.29):
    - a network offset is trusted only after **3 successful samples agreeing
      within 50 ms** — the show waits, it never starts on a raw OS clock;
+   - failed or unusable responses never stop the loop: while unvalidated, a
+     new attempt is made **every 1 s** until 3 samples agree; each attempt
+     **aborts after 8 s**, and samples with a **round trip over 2 s are
+     distrusted** (their midpoint estimate can be off by seconds);
    - the validated net-vs-OS difference (**`osDrift`**) is remembered, in
-     memory and in `localStorage` (6 h TTL), and **only that remembered
-     value is used for the OS fallback** when time.now later becomes
-     unreachable — the fallback never assumes the OS clock is right;
+     memory and in **four stores — `localStorage`, a cookie, `sessionStorage`
+     and IndexedDB — with a 6-hour TTL**; **only that remembered value is
+     used for the OS fallback** when time.now later becomes unreachable — the
+     fallback never assumes the OS clock is right;
+   - on boot with a stored drift the sync spinner shows **green** and only
+     **3 attempts** are made before the show starts on the remembered drift;
+     without one the spinner is **amber** and retries continue for as long as
+     it takes, turning **red after 45 s** as a trouble hint. The page is
+     **never reloaded** (a reload would drop the user out of fullscreen), and
+     no text is shown — the spinner alone keeps the player language-neutral;
    - small corrections (<40 ms) track every poll; **large corrections need
      two consecutive agreeing samples** before being applied, so a single
      noisy response (e.g. whole-second unixtime) cannot jump the show by
      hundreds of milliseconds.
 2. **Locked before play.** The player performs the 3-sample validation
-   (samples 1 s apart while unvalidated; failures retry every 3 s) before it
+   (samples 1 s apart while unvalidated; failures retry every 1 s) before it
    considers its clock locked and starts the show; afterwards it re-syncs on
    a configurable interval (5 / 16 / 32 s, or 1 / 2 / 4 bars in beats mode =
    bars × 240/BPM seconds).
@@ -136,9 +147,11 @@ the player converts it to seconds via `bars × 240 / BPM`.
   (<40 ms) are applied every poll; large corrections must be confirmed by a
   second agreeing sample; the monotonic local clock carries the frame loop
   between corrections. If time.now is unreachable, the remembered `osDrift`
-  (validated net-vs-OS difference, cached 6 h) keeps the OS fallback on the
-  same timebase — measured two-device offsets stay within ±tens of ms with
-  no post-reload jumps.
+  (validated net-vs-OS difference, cached 6 h in localStorage, a cookie,
+  sessionStorage and IndexedDB) keeps the OS fallback on the same timebase —
+  with a stored drift the player makes only 3 attempts before falling back —
+  measured two-device offsets stay within ±tens of ms with no post-reload
+  jumps.
 - All display state is recomputed from absolute elapsed time every frame —
   accumulated drift does not exist by construction.
 - 24 fps frame readouts (UTC + show-relative) allow frame-accurate
@@ -173,7 +186,7 @@ dependencies. Open directly or serve statically.
 | Rendered show | [`ism-hls-demo1.html`](https://ismdevteam.github.io/ism-coming-soon/ism-hls-demo1.html) | Full pipeline: frame player with embedded frames + audio chunks, UTC clock lock (3-sample validation), epoch-continuous slots, settings UI (metronome/countdown/audio), offline from USB. |
 | Audio timestretcher | [`ism-audio-timestretcher.html`](https://github.com/ismdevteam/ism-coming-soon/blob/main/ism-audio-timestretcher.html) | Beats-mode 1/128 timestretcher test bench (v0.0.1): the reference implementation of the audio splice engine (`pre|slice|post` regions, symmetric anti-click fades, summing overlaps), with per-offset A/B listening, presets and WAV export. |
 | Coming soon | [`ism-coming-soon`](https://github.com/ismdevteam/ism-coming-soon) | The original public demo: UTC-anchored 1-minute loop, deterministic seeded rain, lookahead scheduler, dual SMPTE timecodes, soft reset, fullscreen, USB-offline single file. |
-| Editor | [`ism-hls-web-editor.html`](https://ismdevteam.github.io/ism-coming-soon/ism-hls-web-editor.html) | Render your own shows to HTML single-file / `.hlsism`, with project settings for anchor, sync source and re-sync interval. Current version **v0.9.24** — clock discipline (3-sample validation, remembered `osDrift` fallback, double-confirmed large corrections) and the timestretcher audio engine. |
+| Editor | [`ism-hls-web-editor.html`](https://ismdevteam.github.io/ism-coming-soon/ism-hls-web-editor.html) | Render your own shows to HTML single-file / `.hlsism`, with project settings for anchor, sync source and re-sync interval. Current version **v0.9.29** — clock discipline (1 s retry loop with 8 s aborts, 3-sample validation, 4-store remembered `osDrift` fallback with 3-attempt start, double-confirmed large corrections, colour-coded text-free sync spinner) and the timestretcher audio engine. |
 
 Running any demo on two or more devices (phones, laptops, TVs) shows the
 same frame at the same moment; opening the same file from a USB stick works
