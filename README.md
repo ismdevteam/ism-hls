@@ -41,7 +41,7 @@ Editor:
 | `<title>.hlsism` | **HLSISM container** — a ZIP package: `index.html` (player), `src/frame_NNNN.jpg` (video frames), `audio/frame_NNNN.wav` (audio slices), `project.json` (project + metadata). |
 | `<title>.hlsism.json` | **Editor project file** — the full project (media embedded as base64) saved by the web editor; re-openable for further editing. |
 | `src/frame_NNNN.jpg` | One video frame, 4-digit zero-padded sequence number (`frame_0001.jpg`…), **24 fps** fixed. Frame *N* covers show time `[(N−1)/24, N/24)` seconds. |
-| `audio/frame_NNNN.wav` | One audio chunk for the frame, same numbering, on the frame grid: 1/24 s plus the project's pre/post extension (default 2 ms pre → 43.67 ms @ 44.1 kHz). Absent for silent frames. |
+| `audio/frame_NNNN.wav` | One audio chunk for the frame, same numbering, on the frame grid: 1/24 s plus the project's pre/post extension (default 15 ms pre → 56.7 ms @ 44.1 kHz). Absent for silent frames. |
 | `index.html` | The player inside a `.hlsism` package; self-contained apart from the relative `src/`/`audio/` paths. |
 | `project.json` | Project metadata: title, BPM, timeline mode, loop anchor, sync source, re-sync interval, playlist. |
 
@@ -59,7 +59,7 @@ HLS(ISM) turns a fleet of unrelated browsers and devices into one frame-accurate
 1. **Shared UTC timebase.** Each player maintains a monotonic UTC clock
    (`wall-clock baseline + performance.now() delta + server offset`), refined
    against [time.now](https://time.now) with RTT/2 compensation. Clock
-   discipline (web editor v0.9.24+, current v0.9.29):
+   discipline (web editor v0.9.24+, current v0.9.30):
    - a network offset is trusted only after **3 successful samples agreeing
      within 50 ms** — the show waits, it never starts on a raw OS clock;
    - failed or unusable responses never stop the loop: while unvalidated, a
@@ -105,18 +105,21 @@ HLS(ISM) turns a fleet of unrelated browsers and devices into one frame-accurate
    [`ism-audio-timestretcher.html`](https://github.com/ismdevteam/ism-coming-soon/blob/main/ism-audio-timestretcher.html),
    v0.0.1), ported 1:1 into every player. Each frame's chunk is an extended
    **`pre|slice|post` region**: `slice` = exactly 1/24 s on the frame grid,
-   `pre` = audio from before the frame start (default **2 ms**), `post` =
+   `pre` = audio from before the frame start (default **15 ms**), `post` =
    after (default 0). One `BufferSource` per region is scheduled at
    `(frameTime − pre)` on the WebAudio clock, with **linear anti-click fades
    at both region edges** (clamped to 45 % of the region), and overlapping
    regions **sum** on a master bus at **0.9 gain** (25 ms timer, 120 ms
    lookahead horizon). Fade settings are per-project (File → Project
-   Settings → Audio): pre 2 ms, anti-click 1.5 ms, loop overlap 2 ms,
-   fade-out 2 ms, post 0 ms by default, baked into the render's audio
+   Settings → Audio): pre 15 ms, anti-click 7.5 ms, loop overlap 3 ms,
+   fade-out 3 ms, post 0 ms by default, baked into the render's audio
    metadata (`{preMs, postMs, acMs, loopMs, foMs}`). At 44.1 kHz with the
-   defaults a chunk is 1926 samples ≈ 43.67 ms. No crossfades, no FX layers,
+   defaults a chunk is 2499 samples ≈ 56.7 ms. No crossfades, no FX layers,
    no offline master mix — the summed per-slice sources reproduce the
    timestretcher sound exactly; any extra layer audibly changes it.
+   The WebAudio graph is gesture-resilient: gain channels are re-attached
+   whenever the live `AudioContext` differs from the one they were built on,
+   so toggling audio on mid-session starts sound without a page reload.
 6. **Seeded rendering.** Visual randomness comes from a seeded PRNG
    (`loopStart` as seed) plus stateless hashes, so every device renders the
    identical frame regardless of refresh rate, join time, or mid-loop reload.
@@ -186,7 +189,7 @@ dependencies. Open directly or serve statically.
 | Rendered show | [`ism-hls-demo1.html`](https://ismdevteam.github.io/ism-coming-soon/ism-hls-demo1.html) | Full pipeline: frame player with embedded frames + audio chunks, UTC clock lock (3-sample validation), epoch-continuous slots, settings UI (metronome/countdown/audio), offline from USB. |
 | Audio timestretcher | [`ism-audio-timestretcher.html`](https://github.com/ismdevteam/ism-coming-soon/blob/main/ism-audio-timestretcher.html) | Beats-mode 1/128 timestretcher test bench (v0.0.1): the reference implementation of the audio splice engine (`pre|slice|post` regions, symmetric anti-click fades, summing overlaps), with per-offset A/B listening, presets and WAV export. |
 | Coming soon | [`ism-coming-soon`](https://github.com/ismdevteam/ism-coming-soon) | The original public demo: UTC-anchored 1-minute loop, deterministic seeded rain, lookahead scheduler, dual SMPTE timecodes, soft reset, fullscreen, USB-offline single file. |
-| Editor | [`ism-hls-web-editor.html`](https://ismdevteam.github.io/ism-coming-soon/ism-hls-web-editor.html) | Render your own shows to HTML single-file / `.hlsism`, with project settings for anchor, sync source and re-sync interval. Current version **v0.9.29** — clock discipline (1 s retry loop with 8 s aborts, 3-sample validation, 4-store remembered `osDrift` fallback with 3-attempt start, double-confirmed large corrections, colour-coded text-free sync spinner) and the timestretcher audio engine. |
+| Editor | [`ism-hls-web-editor.html`](https://ismdevteam.github.io/ism-coming-soon/ism-hls-web-editor.html) | Render your own shows to HTML single-file / `.hlsism`, with project settings for anchor, sync source and re-sync interval. Current version **v0.9.30** — clock discipline (1 s retry loop with 8 s aborts, 3-sample validation, 4-store remembered `osDrift` fallback with 3-attempt start, double-confirmed large corrections, colour-coded text-free sync spinner), the timestretcher audio engine (defaults 15 / 0 / 7.5 / 3 / 3 ms), and a gesture-resilient WebAudio graph that re-attaches its channels to the live `AudioContext` so enabling audio mid-session needs no reload. |
 
 Running any demo on two or more devices (phones, laptops, TVs) shows the
 same frame at the same moment; opening the same file from a USB stick works
