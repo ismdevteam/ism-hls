@@ -1,0 +1,67 @@
+ISM Author's Custom License (Source-Available / All Rights Reserved)
+Version 1.0, December 2026
+
+Copyright (c) 2026 Ilia Sokolov and Ilya Morozov (ismdevteam). All rights reserved.
+
+Authors and contacts:
+  Ilia Sokolov (ismdevteam)
+  Email: sokoloviv@icloud.com, ismdevteam@gmail.com
+  GitHub: https://github.com/ismdevteam
+  Ilya Morozov
+  Email: ismdevteam@gmail.com
+
+1. Authorship and Intellectual Property
+   The documentation, protocol description, and source code in this
+   repository are the original work of Ilia Sokolov and Ilya Morozov.
+   The underlying synchronization method described by this project —
+   HLS(ISM) / HeadLighterSYNC: frame-accurate, synchronized video and
+   animation across unlimited screens scheduled against a shared UTC
+   wall-clock timebase (distributed genlock for browsers), combined with
+   offline-capable media delivery including USB distribution, and the
+   HLSISM (.hlsism) container — is the invention of Ilia Sokolov and Ilya Morozov.
+   All rights to the documentation, source code, protocol, container
+   format, and method, including any present or future patent rights in
+   any jurisdiction, are expressly reserved.
+
+2. Naming
+   "HLS(ISM)" and "HLSISM" as used in this repository refer exclusively
+   to HeadLighterSYNC and the HeadLighter SYNC Ilia Sokolov-Morozov container. They are
+   unrelated to, and do not refer to, Apple HTTP Live Streaming (A-HLS)
+   or any third-party streaming protocol.
+
+3. Grant of Limited Rights
+   Permission is granted to:
+   - view this repository on GitHub and fork it within GitHub solely as
+     provided by GitHub's Terms of Service; and
+   - run the hosted demos for personal, non-commercial evaluation and
+     testing purposes.
+   No other rights or licenses are granted, expressly or by implication.
+
+4. Restrictions
+   Without prior written permission from the copyright holder, you may NOT:
+   - copy, modify, adapt, or create derivative works from this
+     documentation, protocol description, or source code;
+   - implement the HLS(ISM) protocol or the HLSISM container in a
+     product, service, or standard, whether commercial or not;
+   - redistribute, sublicense, sell, rent, or publicly mirror this
+     repository or any substantial portion of it outside GitHub;
+   - use this repository, in whole or in part, in any commercial or
+     production environment (including digital signage, video walls, or
+     multi-screen installations).
+   Publication of this repository does not grant any license to, assign,
+   or waive any patent or other intellectual property rights in the
+   synchronization method described above.
+
+5. Commercial Licensing
+   To request a commercial license or discuss partnerships, contact the
+   authors at sokoloviv@icloud.com or ismdevteam@gmail.com.
+
+6. Disclaimer of Warranty
+   THE SOFTWARE AND DOCUMENTATION ARE PROVIDED "AS IS", WITHOUT WARRANTY
+   OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+   WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+   OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE,
+   DOCUMENTATION, OR THE USE OR OTHER DEALINGS IN THE SOFTWARE OR
+   DOCUMENTATION.
