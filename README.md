@@ -20,6 +20,10 @@ Editor:
 - **HLS-ISM** = filename-safe form of HLS(ISM).
 - **HL_SYNC** / `hlSync` = code-identifier form of HLS(ISM).
 - **HLSISM** (`.hlsism`) = HeadLighter SYNC Ilia Sokolov-Morozov container.
+- **HLSISM MP4 package** (`.hlsismp`) = the compact production variant of the
+  HLSISM container: H.264 MP4 video segments (one segment per 24 frames,
+  `seg/seg_NNNN.mp4`) + AAC 48 kHz audio slices (`audio/frame_NNNN.mp4`),
+  same player, same scheduling, same timestretcher audio path.
 - **A-HLS** = Apple HTTP Live Streaming (`m3u8` + `.ts`). Used only when referring to Apple's protocol.
 
 > `HLS(ISM)` is **not** Apple HTTP Live Streaming.
@@ -29,6 +33,7 @@ Editor:
 
 - `HLS(ISM)` = algorithm, attributed. Never a container.
 - `HLSISM` = container, `.hlsism` extension.
+- `HLSISM MP4` = container, `.hlsismp` extension (segments + AAC slices).
 - `HLS-ISM` = filename-safe form of the algorithm.
 - `A-HLS` = Apple's protocol.
 - Bare `HLS` = never used alone in public text.
@@ -39,9 +44,12 @@ Editor:
 |---|---|
 | `<title>.html` | **Single-file player** — the whole show (frames and audio as base64 data URIs + controller) in one portable HTML document. Works from `file://`, USB, any static host. |
 | `<title>.hlsism` | **HLSISM container** — a ZIP package: `index.html` (player), `src/frame_NNNN.jpg` (video frames), `audio/frame_NNNN.wav` (audio slices), `project.json` (project + metadata). |
+| `<title>.hlsismp` | **HLSISM MP4 package** — a ZIP package: `index.html` (player), `seg/seg_NNNN.mp4` (one H.264 segment per 24 frames), `audio/frame_NNNN.mp4` (AAC 48 kHz audio slices), `project.json`. Same player and scheduling as `.hlsism`, converted by the bundled FFmpeg API service or `tools/make-mp4s.sh`. |
 | `<title>.hlsism.json` | **Editor project file** — the full project (media embedded as base64) saved by the web editor; re-openable for further editing. |
-| `src/frame_NNNN.jpg` | One video frame, 4-digit zero-padded sequence number (`frame_0001.jpg`…), **24 fps** fixed. Frame *N* covers show time `[(N−1)/24, N/24)` seconds. |
-| `audio/frame_NNNN.wav` | One audio chunk for the frame, same numbering, on the frame grid: 1/24 s plus the project's pre/post extension (default 15 ms pre → 56.7 ms @ 44.1 kHz). Absent for silent frames. |
+| `src/frame_NNNN.jpg` | One video frame, 4-digit zero-padded sequence number (`frame_0001.jpg`…), **24 fps** fixed. Frame *N* covers show time `[(N−1)/24, N/24)` seconds. (Intermediate form; absent from the final `.hlsismp`.) |
+| `seg/seg_NNNN.mp4` | One video-only H.264 MP4 segment covering 24 frames (1 s), 24 fps, main profile, yuv420p, faststart. |
+| `audio/frame_NNNN.wav` | One audio chunk for the frame, same numbering, on the frame grid: 1/24 s plus the project's pre/post extension (default 15 ms pre → 56.7 ms @ 44.1 kHz). Absent for silent frames. (`.hlsism` form.) |
+| `audio/frame_NNNN.mp4` | The same chunk as an AAC 48 kHz MP4 slice (`.hlsismp` form); the player decodes it to the exact slice length. |
 | `index.html` | The player inside a `.hlsism` package; self-contained apart from the relative `src/`/`audio/` paths. |
 | `project.json` | Project metadata: title, BPM, timeline mode, loop anchor, sync source, re-sync interval, playlist. |
 
@@ -179,6 +187,26 @@ self-contained `index.html` player, and `project.json` with loop/beat/sync
 metadata — so a screen only needs the package and a wall clock to join a
 show. The editor reads and writes `.hlsism` packages end-to-end.
 
+### The HLSISM MP4 package (`.hlsismp`)
+
+The production variant of the HLSISM container for long or bandwidth-minded
+shows. Everything is identical to `.hlsism` — the 24 fps frame stepping, the
+UTC slot scheduling, the ism-audio-timestretcher audio path, the offline
+self-contained `index.html` — only the media containers change:
+
+- **Video**: one video-only H.264 MP4 segment per 24 frames
+  (`seg/seg_NNNN.mp4`, 1 s each, main profile, yuv420p, faststart), played
+  back through a WebCodecs `VideoDecoder` pipeline (decode-ahead on a
+  minimal in-house MP4 demuxer) with a `<video>`-element pool fallback
+  where WebCodecs is unavailable.
+- **Audio**: the same per-frame timestretcher slices as AAC 48 kHz MP4s
+  (`audio/frame_NNNN.mp4`), decoded to the exact slice length; audio is
+  also embedded in `index.html` as base64 data URIs so the package still
+  plays from `file://` with no server.
+- **Production**: the editor captures JPEG frames + WAV slices, then a
+  bundled FFmpeg service (`tools/ffmpeg-api.py`, or `tools/make-mp4s.sh`
+  locally) converts them and returns the final ZIP.
+
 ## Demo examples
 
 Each demo is a single self-contained HTML file — no build step, no
@@ -189,7 +217,7 @@ dependencies. Open directly or serve statically.
 | Rendered show | [`ism-hls-demo1.html`](https://ismdevteam.github.io/ism-coming-soon/ism-hls-demo1.html) | Full pipeline: frame player with embedded frames + audio chunks, UTC clock lock (3-sample validation), epoch-continuous slots, settings UI (metronome/countdown/audio), offline from USB. |
 | Audio timestretcher | [`ism-audio-timestretcher.html`](https://github.com/ismdevteam/ism-coming-soon/blob/main/ism-audio-timestretcher.html) | Beats-mode 1/128 timestretcher test bench (v0.0.1): the reference implementation of the audio splice engine (`pre|slice|post` regions, symmetric anti-click fades, summing overlaps), with per-offset A/B listening, presets and WAV export. |
 | Coming soon | [`ism-coming-soon`](https://github.com/ismdevteam/ism-coming-soon) | The original public demo: UTC-anchored 1-minute loop, deterministic seeded rain, lookahead scheduler, dual SMPTE timecodes, soft reset, fullscreen, USB-offline single file. |
-| Editor | [`ism-hls-web-editor.html`](https://ismdevteam.github.io/ism-coming-soon/ism-hls-web-editor.html) | Render your own shows to HTML single-file / `.hlsism`, with project settings for anchor, sync source and re-sync interval. Current version **v0.9.30** — clock discipline (1 s retry loop with 8 s aborts, 3-sample validation, 4-store remembered `osDrift` fallback with 3-attempt start, double-confirmed large corrections, colour-coded text-free sync spinner), the timestretcher audio engine (defaults 15 / 0 / 7.5 / 3 / 3 ms), and a gesture-resilient WebAudio graph that re-attaches its channels to the live `AudioContext` so enabling audio mid-session needs no reload. |
+| Editor | [`ism-hls-web-editor.html`](https://ismdevteam.github.io/ism-coming-soon/ism-hls-web-editor.html) | Render your own shows to HTML single-file / `.hlsism` / `.hlsismp`, with project settings for anchor, sync source and re-sync interval. Current version **v0.9.40** — everything from v0.9.30 (clock discipline, 4-store remembered `osDrift`, colour-coded text-free spinner, timestretcher audio engine, gesture-resilient WebAudio graph) plus: the HLSISM MP4 package (`.hlsismp`) render via the bundled FFmpeg API with a pre-flight health check, an embedded ism-audio-timestretcher popup in Project Settings (`.tspreset.json` import/export), an optional debug-controller panel baked into rendered players (live anchor/source/splice tweaking), a single sound on/off icon in players, frame scale **and** quality sliders (100 % defaults), statistics-based elapsed/remaining render time, and chunked player-JSON emission so renders of any length stay within browser string limits. |
 
 Running any demo on two or more devices (phones, laptops, TVs) shows the
 same frame at the same moment; opening the same file from a USB stick works
